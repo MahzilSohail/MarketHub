@@ -1,0 +1,321 @@
+// Prisma Schema for Multi-Vendor Marketplace with Escrow Payments
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────
+
+enum Role {
+  BUYER
+  VENDOR
+  ADMIN
+}
+
+enum VendorStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum ProductStatus {
+  ACTIVE
+  ARCHIVED
+  FLAGGED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  REFUNDED
+  DISPUTED
+  CANCELLED
+}
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED_REFUND
+  RESOLVED_RELEASE
+  CLOSED
+}
+
+enum PayoutStatus {
+  PENDING
+  SCHEDULED
+  COMPLETED
+  FAILED
+}
+
+enum TransactionType {
+  PAYMENT
+  PLATFORM_FEE
+  PAYOUT
+  REFUND
+}
+
+// ─────────────────────────────────────────────
+// USER
+// ─────────────────────────────────────────────
+
+model User {
+  id                String    @id @default(uuid())
+  email             String    @unique
+  password          String
+  name              String
+  avatar            String?
+  role              Role      @default(BUYER)
+  isEmailVerified   Boolean   @default(false)
+  resetToken        String?
+  resetTokenExpiry  DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  vendorProfile     VendorProfile?
+  orders            Order[]          @relation("BuyerOrders")
+  reviews           Review[]
+  sessions          Session[]
+  notifications     Notification[]
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  userId       String
+  refreshToken String   @unique
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────
+// VENDOR PROFILE
+// ─────────────────────────────────────────────
+
+model VendorProfile {
+  id               String       @id @default(uuid())
+  userId           String       @unique
+  businessName     String
+  taxId            String?
+  bankAccountInfo  String?      // placeholder - encrypted in production
+  description      String?
+  logo             String?
+  status           VendorStatus @default(PENDING)
+  stripeAccountId  String?      // Stripe Connect account ID
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products         Product[]
+  orderItems       OrderItem[]
+  payouts          Payout[]
+  disputes         Dispute[]    @relation("VendorDisputes")
+}
+
+// ─────────────────────────────────────────────
+// CATEGORY
+// ─────────────────────────────────────────────
+
+model Category {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  slug      String    @unique
+  image     String?
+  createdAt DateTime  @default(now())
+
+  products  Product[]
+}
+
+// ─────────────────────────────────────────────
+// PRODUCT
+// ─────────────────────────────────────────────
+
+model Product {
+  id          String        @id @default(uuid())
+  vendorId    String
+  categoryId  String?
+  name        String
+  description String
+  // Price stored in cents/paisa (integer minor units)
+  priceInCents Int
+  images      String[]
+  stock       Int           @default(0)
+  status      ProductStatus @default(ACTIVE)
+  rating      Float         @default(0)
+  ratingCount Int           @default(0)
+  tags        String[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  vendor      VendorProfile @relation(fields: [vendorId], references: [id])
+  category    Category?     @relation(fields: [categoryId], references: [id])
+  orderItems  OrderItem[]
+  reviews     Review[]
+  variants    ProductVariant[]
+
+  @@index([vendorId])
+  @@index([categoryId])
+  @@index([status])
+}
+
+model ProductVariant {
+  id         String  @id @default(uuid())
+  productId  String
+  size       String?
+  color      String?
+  stock      Int     @default(0)
+  priceExtra Int     @default(0) // extra price in cents
+
+  product    Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────
+// ORDER
+// ─────────────────────────────────────────────
+
+model Order {
+  id                   String      @id @default(uuid())
+  buyerId              String
+  status               OrderStatus @default(PENDING)
+  // Totals in cents
+  totalAmountInCents   Int
+  platformFeeInCents   Int
+  stripePaymentIntentId String?    @unique
+  idempotencyKey       String?     @unique
+  shippingAddress      Json
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+
+  buyer                User        @relation("BuyerOrders", fields: [buyerId], references: [id])
+  items                OrderItem[]
+  transitions          OrderTransition[]
+  dispute              Dispute?
+  transactions         Transaction[]
+}
+
+model OrderItem {
+  id              String        @id @default(uuid())
+  orderId         String
+  productId       String
+  vendorId        String
+  quantity        Int
+  // Snapshot of price at time of purchase (cents)
+  unitPriceInCents Int
+  subtotalInCents  Int
+  variantInfo     Json?         // snapshot of variant
+
+  order           Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product         Product       @relation(fields: [productId], references: [id])
+  vendor          VendorProfile @relation(fields: [vendorId], references: [id])
+
+  @@index([orderId])
+  @@index([vendorId])
+}
+
+// Order state transition log
+model OrderTransition {
+  id        String      @id @default(uuid())
+  orderId   String
+  fromStatus OrderStatus?
+  toStatus  OrderStatus
+  actor     String       // userId or "system"
+  note      String?
+  createdAt DateTime     @default(now())
+
+  order     Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────
+// DISPUTE
+// ─────────────────────────────────────────────
+
+model Dispute {
+  id          String        @id @default(uuid())
+  orderId     String        @unique
+  vendorId    String
+  reason      String
+  status      DisputeStatus @default(OPEN)
+  resolution  String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  order       Order         @relation(fields: [orderId], references: [id])
+  vendor      VendorProfile @relation("VendorDisputes", fields: [vendorId], references: [id])
+}
+
+// ─────────────────────────────────────────────
+// PAYOUT
+// ─────────────────────────────────────────────
+
+model Payout {
+  id              String      @id @default(uuid())
+  vendorId        String
+  orderId         String?
+  amountInCents   Int
+  status          PayoutStatus @default(PENDING)
+  stripeTransferId String?
+  scheduledAt     DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime     @default(now())
+
+  vendor          VendorProfile @relation(fields: [vendorId], references: [id])
+}
+
+// ─────────────────────────────────────────────
+// TRANSACTION LEDGER
+// ─────────────────────────────────────────────
+
+model Transaction {
+  id            String          @id @default(uuid())
+  orderId       String
+  type          TransactionType
+  amountInCents Int
+  meta          Json?
+  createdAt     DateTime        @default(now())
+
+  order         Order           @relation(fields: [orderId], references: [id])
+}
+
+// ─────────────────────────────────────────────
+// REVIEW
+// ─────────────────────────────────────────────
+
+model Review {
+  id        String   @id @default(uuid())
+  productId String
+  userId    String
+  rating    Int      // 1–5
+  comment   String?
+  createdAt DateTime @default(now())
+
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@unique([productId, userId])
+}
+
+// ─────────────────────────────────────────────
+// NOTIFICATION
+// ─────────────────────────────────────────────
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

@@ -1,0 +1,60 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-slate-200;
+  }
+  body {
+    @apply bg-slate-50 text-slate-900 font-sans antialiased selection:bg-primary-100 selection:text-primary-900;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply btn bg-primary-600 text-white hover:bg-primary-700 shadow-sm focus:ring-primary-500;
+  }
+  .btn-secondary {
+    @apply btn bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 shadow-sm focus:ring-primary-500;
+  }
+  .btn-danger {
+    @apply btn bg-rose-600 text-white hover:bg-rose-700 shadow-sm focus:ring-rose-500;
+  }
+  .btn-emerald {
+    @apply btn bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm focus:ring-emerald-500;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs font-semibold;
+  }
+  .btn-lg {
+    @apply px-6 py-3 text-base;
+  }
+  .input {
+    @apply block w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg shadow-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 text-sm transition-colors;
+  }
+  .label {
+    @apply block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5;
+  }
+  .card {
+    @apply bg-white rounded-xl shadow-sm border border-slate-200/80 overflow-hidden;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold tracking-tight;
+  }
+  .badge-green  { @apply badge bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20; }
+  .badge-blue   { @apply badge bg-primary-50 text-primary-700 ring-1 ring-primary-600/20; }
+  .badge-yellow { @apply badge bg-amber-50 text-amber-700 ring-1 ring-amber-600/20; }
+  .badge-red    { @apply badge bg-rose-50 text-rose-700 ring-1 ring-rose-600/20; }
+  .badge-gray   { @apply badge bg-slate-100 text-slate-700 ring-1 ring-slate-600/15; }
+  .badge-purple { @apply badge bg-violet-50 text-violet-700 ring-1 ring-violet-600/20; }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #f8fafc; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
