@@ -222,6 +222,41 @@ async function confirmSandboxPayment(req, res, next) {
   }
 }
 
+// ─── Confirm Stripe Payment (Client Fallback if Webhook Delayed/Missing) ──────
+async function confirmStripePayment(req, res, next) {
+  try {
+    if (!stripe) throw createError('Stripe is not configured', 400);
+    const { orderId } = req.params;
+    const order = await prisma.order.findUnique({ where: { id: orderId } });
+    if (!order) throw createError('Order not found', 404);
+    if (order.buyerId !== req.user.id) throw createError('Forbidden', 403);
+
+    if (order.status !== 'PENDING') {
+      return res.json({ status: order.status, orderId: order.id });
+    }
+
+    if (!order.stripePaymentIntentId) {
+      throw createError('No payment intent found for this order', 400);
+    }
+
+    const pi = await stripe.paymentIntents.retrieve(order.stripePaymentIntentId);
+    if (pi.status !== 'succeeded') {
+      throw createError(`Payment not succeeded yet (status: ${pi.status})`, 400);
+    }
+
+    await markOrderPaid(
+      order.id,
+      pi.amount,
+      parseInt(pi.metadata?.platformFeeInCents || '0'),
+      `Stripe payment confirmed: ${pi.id}`
+    );
+
+    res.json({ status: 'PAID', orderId: order.id });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // ─── Stripe Webhook Handler ───────────────────────────────────────────────────
 async function stripeWebhookHandler(req, res) {
   if (!stripe) return res.status(400).send('Stripe not configured');
@@ -312,4 +347,4 @@ async function getPaymentStatus(req, res, next) {
   }
 }
 
-module.exports = { createPaymentIntent, confirmSandboxPayment, stripeWebhookHandler, getPaymentStatus };
+module.exports = { createPaymentIntent, confirmSandboxPayment, confirmStripePayment, stripeWebhookHandler, getPaymentStatus };

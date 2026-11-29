@@ -2,18 +2,21 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, ShieldCheck, ArrowRight } from 'lucide-react';
 import { orderService } from '../../services';
+import { useCartStore } from '../../context/store';
 import { formatPKR } from '../../utils/currency';
 
 export default function OrderSuccess() {
   const [searchParams] = useSearchParams();
   const orderId = searchParams.get('orderId');
   const [order, setOrder] = useState(null);
+  const { clearCart } = useCartStore();
 
   useEffect(() => {
+    clearCart();
     if (orderId) {
       orderService.getOne(orderId).then(({ data }) => setOrder(data.order)).catch(() => {});
     }
-  }, [orderId]);
+  }, [orderId, clearCart]);
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-20 text-center">

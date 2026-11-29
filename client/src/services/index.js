@@ -53,6 +53,7 @@ export const orderService = {
 
 export const paymentService = {
   createIntent: (data) => api.post('/payments/create-intent', data),
+  confirm: (orderId) => api.post(`/payments/confirm/${orderId}`),
   confirmSandbox: (orderId) => api.post(`/payments/confirm-sandbox/${orderId}`),
   getStatus: (orderId) => api.get(`/payments/status/${orderId}`),
 };

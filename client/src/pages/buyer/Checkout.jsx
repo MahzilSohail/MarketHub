@@ -15,7 +15,6 @@ const stripePromise = isStripeConfigured ? loadStripe(stripeKey) : null;
 function StripeCheckoutForm({ clientSecret, orderId }) {
   const stripe = useStripe();
   const elements = useElements();
-  const { clearCart } = useCartStore();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
@@ -38,11 +37,11 @@ function StripeCheckoutForm({ clientSecret, orderId }) {
       }
 
       if (paymentIntent.status === 'succeeded') {
-        clearCart();
+        await paymentService.confirm(orderId);
         navigate(`/order-success?orderId=${orderId}`, { replace: true });
       }
     } catch (err) {
-      toast.error('Payment failed. Please try again.');
+      toast.error(err.response?.data?.error || 'Payment failed. Please try again.');
       setLoading(false);
     }
   };
@@ -73,7 +72,6 @@ function StripeCheckoutForm({ clientSecret, orderId }) {
 }
 
 function SandboxCheckoutForm({ orderId, totalWithFeeInCents }) {
-  const { clearCart } = useCartStore();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
@@ -82,7 +80,6 @@ function SandboxCheckoutForm({ orderId, totalWithFeeInCents }) {
     setLoading(true);
     try {
       await paymentService.confirmSandbox(orderId);
-      clearCart();
       toast.success('Escrow payment authorized!');
       navigate(`/order-success?orderId=${orderId}`, { replace: true });
     } catch (err) {
