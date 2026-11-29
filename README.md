@@ -1,6 +1,20 @@
-# Multi-Vendor Marketplace with Escrow Payments
+# MarketHub: Multi-Vendor Marketplace with Escrow Payments
 
-A full-stack multi-vendor marketplace built for the IT-Simplera Full Stack Internship — Project 02.
+A full-stack multi-vendor marketplace in which buyers purchase from independent vendor stores and payments are held in escrow until the order is completed. The platform provides Buyer, Vendor and Admin roles, Stripe payments and background job processing.
+
+Developed for the **IT-Simplera Solutions Full Stack Development Internship (Batch 02), Project 02**.
+
+- **Live demo:** https://market-hub-7np6.vercel.app
+- **Repository:** https://github.com/MahzilSohail/MarketHub
+
+## Features
+
+- **Buyer:** product browsing and search, cart, checkout, order history, reviews
+- **Vendor:** onboarding, product management, order handling, payouts
+- **Admin:** management of users, vendors, products, orders, disputes, payouts and ledger
+- **Escrow payments:** funds are held and released only after order completion
+- **Authentication:** JWT access and refresh tokens, bcrypt hashing, password reset by email
+- **Background jobs:** BullMQ workers on Redis for emails and payouts
 
 ## Tech Stack
 
@@ -8,108 +22,94 @@ A full-stack multi-vendor marketplace built for the IT-Simplera Full Stack Inter
 |---|---|
 | Frontend | React 18, Vite, Tailwind CSS, Zustand, Stripe.js |
 | Backend | Node.js, Express.js |
-| Database | PostgreSQL + Prisma ORM |
-| Auth | JWT (Access + Refresh tokens), bcrypt |
-| Payments | Stripe (Payment Intents + Webhooks) |
-| Background Jobs | BullMQ + Redis |
-| Email | Nodemailer (Mailtrap for local dev) |
-| File Upload | Multer |
+| Database | PostgreSQL, Prisma ORM |
+| Payments | Stripe (Payment Intents) |
+| Jobs | BullMQ, Redis |
+| Email | Nodemailer |
+| Uploads | Multer |
+| DevOps | Docker, Docker Compose |
 
----
-
-## Quick Start (Local)
+## Getting Started
 
 ### Prerequisites
-- Node.js v18+
-- PostgreSQL running locally
-- Redis running locally
-- Stripe account (sandbox keys)
-- Mailtrap account (free email testing)
 
-### 1. Clone & Install
+- Docker Desktop, **or** Node.js 20+ with PostgreSQL and Redis
+- A Stripe account (test keys)
+
+### Run with Docker
 
 ```bash
-# Install server dependencies
-cd server && npm install
-
-# Install client dependencies
-cd ../client && npm install
+git clone https://github.com/MahzilSohail/MarketHub.git
+cd MarketHub
+cp server/.env.example server/.env    # fill in the values
+docker compose up --build
+docker compose exec server node prisma/seed.js
 ```
 
-### 2. Configure Environment
+- Client: http://localhost:5173
+- API health check: http://localhost:5000/api/health
 
-```bash
-# Server
-cd server
-cp .env.example .env
-# Edit .env — fill in DB, JWT, Stripe, and email credentials
-```
+Migrations are applied automatically when the server container starts.
 
-### 3. Set up the Database
+### Run without Docker
+
+Start PostgreSQL and Redis (`docker compose -f docker-compose.dev.yml up -d`), then:
 
 ```bash
 cd server
-
-# Run migrations (creates all tables)
-npx prisma migrate dev --name init
-
-# Generate Prisma client
-npx prisma generate
-
-# Create the first admin user
+npm install
+cp .env.example .env                  # fill in the values
+npx prisma migrate deploy
 node prisma/seed.js
+npm run dev                           # http://localhost:5000
 ```
 
-### 4. Run the App
+In a second terminal:
 
-**Terminal 1 — Backend:**
-```bash
-cd server
-npm run dev
-# → Server on http://localhost:5000
-```
-
-**Terminal 2 — Frontend:**
 ```bash
 cd client
-npm run dev
-# → Client on http://localhost:5173
+npm install
+npm run dev                           # http://localhost:5173
 ```
 
-### 5. Open in Browser
+## Environment Variables
 
-- **Storefront:** http://localhost:5173
-- **Admin Panel:** http://localhost:5173/admin
-- **API Health:** http://localhost:5000/api/health
+Configured in `server/.env`. Real values must never be committed.
 
-Default admin login (after seed):
-- Email: `admin@marketplace.local`
-- Password: `Admin@1234`
+| Variable | Description |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Redis connection |
+| `JWT_SECRET`, `JWT_REFRESH_SECRET` | Secrets for signing tokens |
+| `STRIPE_SECRET_KEY` | Stripe secret key (`sk_test_...`) |
+| `STRIPE_PUBLISHABLE_KEY` | Stripe publishable key (`pk_test_...`) |
+| `CLIENT_URL` | Frontend URL (CORS and email links) |
+| `PORT` | API port (default `5000`) |
 
----
+See `server/.env.example` for the complete list.
+
+## Demo Credentials
+
+Created by `prisma/seed.js`.
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | admin@marketplace.local | Admin@1234 |
+| Buyer | buyer@marketplace.local | Buyer@1234 |
+| Vendor | techvault@marketplace.local | Vendor@1234 |
+
+Stripe is in test mode. Use card `4242 4242 4242 4242`, any future expiry date and any CVC.
 
 ## Project Structure
 
 ```
-├── client/                  # React + Vite frontend
-│   └── src/
-│       ├── pages/
-│       │   ├── auth/        # Login, Register, ForgotPassword, ResetPassword
-│       │   ├── buyer/       # Home, Products, ProductDetail, Cart, Checkout, Orders
-│       │   ├── vendor/      # Dashboard, Products, Orders, Payouts, Onboarding
-│       │   └── admin/       # Dashboard, Users, Vendors, Products, Orders, Disputes, Payouts, Ledger
-│       ├── components/layout/  # BuyerLayout, VendorLayout, AdminLayout, AuthLayout
-│       ├── services/        # Axios API service layer
-│       └── context/store.js # Zustand (auth + cart state)
-│
-└── server/                  # Express.js backend
-    ├── prisma/
-    │   ├── schema.prisma    # Full DB schema
-    │   └── seed.js          # Admin user seeder
-    └── src/
-        ├── controllers/     # auth, user, vendor, product, cart, order, payment, admin, review
-        ├── routes/          # All API routes
-        ├── middlewares/     # auth (JWT), error, upload (multer)
-        ├── jobs/            # BullMQ queue + email/payout workers
-        └── utils/           # prisma, redis, logger, email, jwt
+client/    React + Vite frontend (pages for buyer, vendor and admin)
+server/    Express API, Prisma schema and migrations, BullMQ jobs
+docker-compose.yml        Full stack: PostgreSQL, Redis, API, client
+docker-compose.dev.yml    PostgreSQL and Redis only
 ```
+
+## Author
+
+Mahzil Sohail, Software Engineering student,
+GitHub: [MahzilSohail](https://github.com/MahzilSohail)
