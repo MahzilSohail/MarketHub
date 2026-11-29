@@ -39,7 +39,7 @@ function StripeCheckoutForm({ clientSecret, orderId }) {
 
       if (paymentIntent.status === 'succeeded') {
         clearCart();
-        navigate(`/order-success?orderId=${orderId}`);
+        navigate(`/order-success?orderId=${orderId}`, { replace: true });
       }
     } catch (err) {
       toast.error('Payment failed. Please try again.');
@@ -84,7 +84,7 @@ function SandboxCheckoutForm({ orderId, totalWithFeeInCents }) {
       await paymentService.confirmSandbox(orderId);
       clearCart();
       toast.success('Escrow payment authorized!');
-      navigate(`/order-success?orderId=${orderId}`);
+      navigate(`/order-success?orderId=${orderId}`, { replace: true });
     } catch (err) {
       toast.error(err.response?.data?.error || 'Payment confirmation failed');
       setLoading(false);
@@ -148,8 +148,8 @@ export default function Checkout() {
   );
 
   useEffect(() => {
-    if (items.length === 0) navigate('/cart');
-  }, [items]);
+    if (items.length === 0 && !orderId) navigate('/cart');
+  }, [items, orderId, navigate]);
 
   const handleAddressSubmit = async (e) => {
     e.preventDefault();
